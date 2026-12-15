@@ -58,25 +58,154 @@ function flash(){
 let all=qa[Number(ar)],cards=deck==1?all.slice(0,22):deck==2?all.slice(22):all;card=(card+cards.length)%cards.length;put('card',card);put('deck',deck)
 $('#flash').innerHTML=`<div class="flash"><span class="sticker" dir="ltr">${reveal?'★':'?'}</span><small>${tr('Flashcard','بطاقة')} ${card+1} / ${cards.length}</small><h2>${cards[card][0]}</h2>${reveal?'<p>'+cards[card][1]+'</p>':''}<button class="btn" onclick="reveal=!reveal;flash()">${reveal?tr('Hide answer','اخفي الإجابة'):tr('Reveal answer','شوفي الإجابة')}</button></div><div class="line"><button class="btn light" onclick="card--;reveal=false;flash()">${tr('Previous','السابق')}</button><button class="btn light" onclick="card++;reveal=false;flash()">${tr('Next card','البطاقة الجاية')}</button></div>`
 }
-let step=0,dfs=false
+let step=0,searchMode=0
 function trace(){
-let list=['A'],visited=[],front=[],tree={A:['B','C'],B:['D','E'],C:['F','G'],D:['H','I']}
-while(list.length){front.push(list.slice());let n=list.shift();visited.push(n);if(n=='G')break;let kids=tree[n]||[];list=dfs?[...kids,...list]:[...list,...kids]}
-const coords=[[310,34],[176,114],[435,114],[91,194],[250,194],[370,194],[530,194],[42,274],[145,274]]
-let svg='<svg viewBox="0 0 620 310" class="tree" dir="ltr">'
-coords.forEach(([x,y],i)=>{if(i){let [u,v]=coords[Math.floor((i-1)/2)];svg+='<line x1="'+x+'" x2="'+u+'" y1="'+y+'" y2="'+v+'" stroke="#90aacb" stroke-width="3"/>'}})
-let trail=visited.slice(0,step),end=step==visited.length
-coords.forEach(([x,y],i)=>{let n='ABCDEFGHI'[i];svg+=`<circle cx="${x}" cy="${y}" r="26" fill="${n=='G'?'#008967':n==trail.at(-1)?'#1267eb':trail.includes(n)?'#547baf':'#23324d'}"/><text x="${x}" y="${y+8}" text-anchor="middle" fill="white" font-size="23">${n}</text>`})
-$('#trace').innerHTML=`<div class="tabs"><button class="${!dfs?'active':''}" onclick="dfs=false;step=0;trace()">BFS</button><button class="${dfs?'active':''}" onclick="dfs=true;step=0;trace()">DFS</button></div>${svg}</svg><p>${tr('Visited','اتزارت')} <bdi dir="ltr">${trail.join(' · ')||'—'}</bdi></p><p>${end?tr('Solution path','مسار الحل'):tr('Frontier','قائمة الانتظار')} <bdi dir="ltr">${end?'A → C → G':front[step].join(' · ')}</bdi></p><div class="actions"><button class="btn" onclick="step++;trace()" ${end?'disabled':''}>${tr('Next step','الخطوة الجاية')}</button><button class="btn light" onclick="step=0;trace()">${tr('Reset','من الأول')}</button></div>`
+const isTree=searchMode<2
+if(isTree){
+ let dfs=searchMode==1,list=['A'],visited=[],front=[],tree={A:['B','C'],B:['D','E'],C:['F','G'],D:['H','I']}
+ while(list.length){front.push(list.slice());let n=list.shift();visited.push(n);if(n=='G')break;let kids=tree[n]||[];list=dfs?[...kids,...list]:[...list,...kids]}
+ const coords=[[310,34],[176,114],[435,114],[91,194],[250,194],[370,194],[530,194],[42,274],[145,274]]
+ let svg='<svg viewBox="0 0 620 310" class="tree" dir="ltr">'
+ coords.forEach(([x,y],i)=>{if(i){let [u,v]=coords[Math.floor((i-1)/2)];svg+='<line x1="'+x+'" x2="'+u+'" y1="'+y+'" y2="'+v+'" stroke="#90aacb" stroke-width="3"/>'}})
+ let trail=visited.slice(0,step),end=step==visited.length
+ coords.forEach(([x,y],i)=>{let n='ABCDEFGHI'[i];svg+=`<circle cx="${x}" cy="${y}" r="26" fill="${n=='G'?'#008967':n==trail.at(-1)?'#1267eb':trail.includes(n)?'#547baf':'#23324d'}"/><text x="${x}" y="${y+8}" text-anchor="middle" fill="white" font-size="23">${n}</text>`})
+ $('#trace').innerHTML=`<div class="tabs">${['BFS','DFS','UCS','A*'].map((t,i)=>`<button class="${searchMode==i?'active':''}" onclick="searchMode=${i};step=0;trace()">${t}</button>`).join('')}</div>${svg}</svg><p>${tr('Visited','اتزارت')} <bdi dir="ltr">${trail.join(' · ')||'—'}</bdi></p><p>${end?tr('Solution path','مسار الحل'):tr('Frontier','قائمة الانتظار')} <bdi dir="ltr">${end?'A → C → G':front[step].join(' · ')}</bdi></p><div class="actions"><button class="btn" onclick="step++;trace()" ${end?'disabled':''}>${tr('Next step','الخطوة الجاية')}</button><button class="btn light" onclick="step=0;trace()">${tr('Reset','من الأول')}</button></div>`
+}else{
+ const ucs=searchMode==2
+ const frames=ucs
+  ?[{v:[],f:'S(g=0)',note:tr('Start at S with cost 0.','نبدأ من S بتكلفة 0.')},{v:['S'],f:'B(2) · A(7)',note:tr('Expand S. UCS picks B next because g(B)=2 < g(A)=7.','نوسّع S. UCS تختار B لأن تكلفتها ٢ أقل من ٧.')},{v:['S','B'],f:'A(3) · G(10)',note:tr('From B, path S→B→A costs 2+1=3 (beats 7!). Path to G costs 10.','من B نوصل لـ A بـ ٢+١=٣ (أرخص من ٧!) وللهدف بـ ١٠.')},{v:['S','B','A'],f:'G(7)',note:tr('Expand A(3). Reaching G via A costs 3+4=7 (beats 10!).','نوسّع A. الوصول للهدف من A بيكلف ٣+٤=٧.')},{v:['S','B','A','G'],f:'S → B → A → G (7)',note:tr('Goal G popped at cheapest cost 7!','سحبنا الهدف G بأرخص تكلفة وهي ٧!')}]
+  :[{v:[],f:'S(f=0+5=5)',note:tr('Start at S: g=0, h=5, f=5.','نبدأ من S: المدفوع 0 والتقدير 5، المجموع 5.')},{v:['S'],f:'B(2+4=6) · A(7+3=10)',note:tr('Expand S. A* picks B because f(B)=6 < f(A)=10.','نوسّع S. A* تختار B لأن ٦ أقل من ١٠.')},{v:['S','B'],f:'A(3+3=6) · G(10+0=10)',note:tr('B updates A to g=3, f=6! Even though G appeared at 10, A* expands A first.','تحديث A لتكلفة ٣ ومجموع ٦! مش هنقف عند G(10) لأن A لسه أرخص.')},{v:['S','B','A'],f:'G(7+0=7)',note:tr('A reaches G with f=7+0=7, replacing 10.','A توصلنا للهدف بتكلفة ٧ وتبدّل الـ ١٠.')},{v:['S','B','A','G'],f:'S → B → A → G (7)',note:tr('Goal G removed as cheapest frontier node: optimal cost 7!','سحبنا G كأرخص عقدة: الحل الأمثل بـ ٧!')}]
+ step=Math.min(step,frames.length-1)
+ const cur=frames[step],end=step==frames.length-1
+ const pos={S:[90,150],A:[300,65],B:[300,235],G:[520,150]},hVal={S:5,A:3,B:4,G:0}
+ const edges=[['S','A',7,185,92],['S','B',2,185,212],['B','A',1,322,155],['A','G',4,420,92],['B','G',8,420,212]]
+ let svg='<svg viewBox="0 0 620 300" class="tree" dir="ltr">'
+ edges.forEach(([u,v,w,lx,ly])=>{let [x1,y1]=pos[u],[x2,y2]=pos[v];svg+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#90aacb" stroke-width="3"/><text x="${lx}" y="${ly}" fill="currentColor" font-size="16" font-weight="700">${w}</text>`})
+ Object.entries(pos).forEach(([k,[x,y]])=>{let on=cur.v.includes(k),lastN=cur.v.at(-1)==k;svg+=`<circle cx="${x}" cy="${y}" r="28" fill="${k=='G'?'#008967':lastN?'#1267eb':on?'#547baf':'#23324d'}"/><text x="${x}" y="${y+5}" text-anchor="middle" fill="white" font-size="21" font-weight="700">${k}</text>${ucs?'':`<text x="${x}" y="${y+46}" text-anchor="middle" fill="currentColor" font-size="13">h=${hVal[k]}</text>`}`})
+ $('#trace').innerHTML=`<div class="tabs">${['BFS','DFS','UCS','A*'].map((t,i)=>`<button class="${searchMode==i?'active':''}" onclick="searchMode=${i};step=0;trace()">${t}</button>`).join('')}</div>${svg}</svg><p>${tr('Expanded','اتوسّعت')} <bdi dir="ltr">${cur.v.join(' · ')||'—'}</bdi></p><p>${end?tr('Optimal path','المسار الأمثل'):tr('Priority queue','قائمة الأولوية')} <bdi dir="ltr">${cur.f}</bdi></p><p class="sub">${cur.note}</p><div class="actions"><button class="btn" onclick="step++;trace()" ${end?'disabled':''}>${tr('Next step','الخطوة الجاية')}</button><button class="btn light" onclick="step=0;trace()">${tr('Reset','من الأول')}</button></div>`
+}
+}
+const abPresets=[[3,5,2,9],[2,6,4,7],[6,8,5,100]]
+let abCase=0,abLeaves=abPresets[0].slice(),abStep=0,abGuess=''
+function abNew(idx){
+ abStep=0;abGuess=''
+ if(idx<3){abCase=idx;abLeaves=abPresets[idx].slice()}
+ else{abCase=3;abLeaves=Array.from({length:4},()=>1+Math.floor(Math.random()*9))}
+ abRender()
+}
+function abRender(){
+ const [l1,l2,r1,r2]=abLeaves,leftMin=Math.min(l1,l2),rightMin=Math.min(r1,r2),rootVal=Math.max(leftMin,rightMin),pruned=r1<=leftMin
+ const maxStep=pruned?3:4
+ abStep=Math.min(abStep,maxStep)
+ const notes=[
+  tr('Left MIN checks leaves '+l1+' and '+l2+'. Click Next step to see α at the root.','العقدة MIN الشمال هتفحص '+l1+' و'+l2+'. اضغطي الخطوة الجاية عشان نشوف قيمة α.'),
+  tr('Left MIN returns '+leftMin+', so MAX guarantees α = '+leftMin+'.','الشمال رجّع '+leftMin+'، فالجذر MAX ضامن α = '+leftMin+'.'),
+  tr('Right MIN sees '+r1+', setting upper bound β = '+r1+'. '+(pruned?'Since β ('+r1+') ≤ α ('+leftMin+'), prune leaf '+r2+'!':'Since β ('+r1+') > α ('+leftMin+'), we MUST check leaf '+r2+'.'),'اليمين شاف '+r1+' فبقى حده الأعلى β = '+r1+'. '+(pruned?'بما إن β ≤ α، نقص الورقة '+r2+'!':'بما إن β > α، لازم نفحص '+r2+' كمان.')),
+  pruned?tr('Done! Pruned '+r2+'. Root MAX picks '+rootVal+'.','تم! قصّينا '+r2+' والجذر اختار '+rootVal+'.'):tr('Right MIN sees '+r2+' and returns '+rightMin+'.','اليمين شاف '+r2+' ورجّع '+rightMin+'.'),
+  tr('Done! No pruning happened. Root MAX picks '+rootVal+'.','تم! مفيش تقليم حصل والجذر اختار '+rootVal+'.')
+ ]
+ const showPrune=pruned&&abStep>=2
+ let svg=`<svg viewBox="0 0 620 260" class="tree" dir="ltr">
+  <line x1="310" y1="38" x2="170" y2="118" stroke="#90aacb" stroke-width="3"/>
+  <line x1="310" y1="38" x2="450" y2="118" stroke="#90aacb" stroke-width="3"/>
+  <line x1="170" y1="118" x2="95" y2="205" stroke="#90aacb" stroke-width="3"/>
+  <line x1="170" y1="118" x2="245" y2="205" stroke="#90aacb" stroke-width="3"/>
+  <line x1="450" y1="118" x2="375" y2="205" stroke="#90aacb" stroke-width="3"/>
+  <line x1="450" y1="118" x2="525" y2="205" stroke="${showPrune?'#ff685f':'#90aacb'}" stroke-width="3" ${showPrune?'stroke-dasharray="6 5"':''}/>
+  <circle cx="310" cy="38" r="27" fill="#6a45cf"/><text x="310" y="45" text-anchor="middle" fill="white" font-size="14" font-weight="700">${abStep==maxStep?'MAX='+rootVal:abStep>=1?'α='+leftMin:'MAX'}</text>
+  <circle cx="170" cy="118" r="24" fill="${abStep>=1?'#008967':'#23324d'}"/><text x="170" y="124" text-anchor="middle" fill="white" font-size="14" font-weight="700">${abStep>=1?'MIN='+leftMin:'MIN'}</text>
+  <circle cx="450" cy="118" r="24" fill="${abStep>=2?'#1267eb':'#23324d'}"/><text x="450" y="124" text-anchor="middle" fill="white" font-size="14" font-weight="700">${abStep==maxStep&&!pruned?'MIN='+rightMin:abStep>=2?'β≤'+r1:'MIN'}</text>
+  ${[[95,l1,abStep>=1,false],[245,l2,abStep>=1,false],[375,r1,abStep>=2,false],[525,r2,abStep>=3&&!pruned,showPrune]].map(([x,val,vis,cut])=>`<circle cx="${x}" cy="205" r="23" fill="${cut?'#a23c52':vis?'#547baf':'#23324d'}" opacity="${cut?.45:1}"/><text x="${x}" y="212" text-anchor="middle" fill="white" font-size="18" font-weight="700">${val}</text>${cut?`<text x="${x}" y="246" text-anchor="middle" fill="#ff685f" font-size="13" font-weight="700">PRUNED</text>`:''}`).join('')}
+ </svg>`
+ $('#abtree').innerHTML=`<div class="tabs">${[tr('Pruning case','حالة تقليم'),tr('No pruning','من غير تقليم'),tr('100 trap!','فخ الـ ١٠٠!'),tr('Random tree','شجرة عشوائية')].map((t,i)=>`<button class="${abCase==i?'active':''}" onclick="abNew(${i})">${t}</button>`).join('')}</div>${svg}<p class="sub">${notes[abStep]}</p><div class="actions"><button class="btn" onclick="abStep++;abRender()" ${abStep>=maxStep?'disabled':''}>${tr('Next step','الخطوة الجاية')}</button><button class="btn light" onclick="abStep=0;abRender()">${tr('Reset','من الأول')}</button></div><div style="margin-top:16px"><strong>${tr('Quick test: Does the 4th leaf ('+r2+') get pruned?','اختبار سريع: هل الورقة الرابعة ('+r2+') بتتقص؟')}</strong><div class="actions"><button class="pick ${abGuess==='y'?(pruned?'win':'miss'):''}" onclick="abGuess='y';abRender()">${tr('Yes, pruned','أيوه، تتقص')}</button><button class="pick ${abGuess==='n'?(!pruned?'win':'miss'):''}" onclick="abGuess='n';abRender()">${tr('No, must check it','لأ، لازم نفحصها')}</button></div>${abGuess?`<p class="sub">${(abGuess==='y')===pruned?tr('Spot on! ','برافو! '):tr('Not quite — ','لأ — ')}${pruned?r1+' ≤ '+leftMin+' so '+r2+' cannot beat '+leftMin+'.':r1+' > '+leftMin+' so '+r2+' could still matter.'}</p>`:''}</div>`
+}
+const kkPuzzles=[
+ {name:'Example 4×4',ar:'مثال ٤×٤',ids:['a','b','b','c','a','d','d','c','e','f','d','g','e','e','h','g'],clues:['2−','6×','','2÷','','7+','','','24×','1=','','4+','','','4=',''],fixed:{9:'1',14:'4'},sol:'1234341241232341'},
+ {name:'Fresh Unique 4×4',ar:'لغز ٤×٤ جديد',ids:['a','a','b','c','d','e','b','c','d','e','f','g','h','h','f','f'],clues:['8×','','3+','12×','3−','5+','','','','','24×','1=','2−','','',''],fixed:{11:'1'},sol:'2413132442313142'}
+]
+let kkIdx=0
+function renderBoard(){
+ const p=kkPuzzles[kkIdx]
+ $('#kkwrap').innerHTML=`<div class="tabs" style="margin-bottom:16px">${kkPuzzles.map((z,i)=>`<button class="${kkIdx==i?'active':''}" onclick="kkIdx=${i};renderBoard()">${tr(z.name,z.ar)}</button>`).join('')}</div><div class="board" dir="ltr">${p.ids.map((k,i)=>`<label class="c${k}"><span>${p.clues[i]}</span><input maxlength="1" inputmode="numeric" aria-label="${tr('Row','صف')} ${Math.floor(i/4)+1} ${tr('Column','عمود')} ${i%4+1}" ${p.fixed[i]?`readonly value="${p.fixed[i]}"`:''}></label>`).join('')}</div><p id="feedback" role="status"></p><div class="actions"><button class="btn" onclick="validate(1)">${tr('Check grid','راجعي اللوحة')}</button><button class="btn light" onclick="validate(2)">${tr('Hint','تلميح')}</button><button class="btn light" onclick="validate(0)">${tr('Reset','من الأول')}</button></div>`
+ document.querySelectorAll('.board input').forEach(x=>x.oninput=()=>{x.value=x.value.replace(/[١-٤]/g,c=>String('٠١٢٣٤'.indexOf(c))).replace(/[^1-4]/g,'');x.classList.remove('wrong');$('#feedback').textContent=''})
+}
+const domCases=[
+ {title:'2÷ cage on 4×4 (cell 1)',ar:'قفص ٢÷ في ٤×٤ (الخانة الأولى)',prompt:'Which digits 1–4 survive cage filtering for a 2-cell 2÷ cage?',arp:'أنهي أرقام من ١ لـ٤ بتفضل صالحة في قفص ٢÷ من خانتين؟',keep:[1,2,4],why:'Allowed pairs are (1,2), (2,1), (2,4), (4,2). Digit 3 cannot divide evenly by 2 inside {1..4}, so _filter crosses out 3!',whyAr:'الأزواج المسموحة (١،٢) و(٢،١) و(٢،٤) و(٤،٢). الرقم ٣ مالوش قسمة على ٢ جوه ١..٤ فبيتشطب فورًا!'},
+ {title:'6× cage + column has 3',ar:'قفص ٦× والعمود فيه ٣',prompt:'A 2-cell 6× cage allows (2,3) and (3,2). Column 1 already has a 3. What survives for cell 1?',arp:'قفص ٦× ينفع فيه (٢،٣) أو (٣،٢)، بس عمود الخانة الأولى فيه ٣ خلاص. فاضل إيه للأولى؟',keep:[2],why:'Tuple (3,2) fails the column rule, leaving only (2,3). So cell 1 is forced to {2} without guessing!',whyAr:'الترتيب (٣،٢) مرفوض بسبب العمود، فمفيش غير (٢،٣). الخانة الأولى تتثبت على {٢} فورًا!'},
+ {title:'7+ cage (2 cells) on 4×4',ar:'قفص ٧+ من خانتين في ٤×٤',prompt:'Which digits 1–4 can participate in a 2-cell 7+ cage?',arp:'أنهي أرقام من ١ لـ٤ ينفع تشارك في قفص ٧+ من خانتين؟',keep:[3,4],why:'Only 3 + 4 = 7 works using digits 1–4. Bits 1 and 2 have zero tuple support.',whyAr:'مفيش غير ٣ + ٤ = ٧ من الأرقام ١..٤، فـ ١ و٢ بيتشطبوا من البداية.'},
+ {title:'3− cage (2 cells) on 4×4',ar:'قفص ٣− من خانتين في ٤×٤',prompt:'Which digits 1–4 survive in a 2-cell 3− cage?',arp:'أنهي أرقام من ١ لـ٤ بتفضل في قفص ٣− من خانتين؟',keep:[1,4],why:'Only (1,4) and (4,1) have absolute difference 3 inside {1..4}.',whyAr:'مفيش غير (١،٤) و(٤،١) فرقهم المطلق ٣ جوه ١..٤.'}
+]
+let domIdx=0,domSel=[1,2,3,4],domMsg=''
+function domToggle(v){domSel=domSel.includes(v)?domSel.filter(x=>x!==v):[...domSel,v].sort();domMsg='';domRender()}
+function domCheck(){
+ const c=domCases[domIdx],ok=domSel.length===c.keep.length&&c.keep.every((v,i)=>domSel[i]===v)
+ domMsg=(ok?tr('Exact match! ','ممتاز! '):tr('Not quite — keep {'+c.keep.join(', ')+'}. ','مش بالظبط — المفروض {'+c.keep.join('، ')+'}. '))+tr(c.why,c.whyAr)
+ domRender()
+}
+function domRender(){
+ const c=domCases[domIdx],mask=domSel.reduce((m,v)=>m|(1<<v),0)
+ $('#domlab').innerHTML=`<div class="tabs">${domCases.map((x,i)=>`<button class="${domIdx==i?'active':''}" onclick="domIdx=${i};domSel=[1,2,3,4];domMsg='';domRender()">${i+1}</button>`).join('')}</div><h3 style="margin:16px 0 8px">${tr(c.title,c.ar)}</h3><p>${tr(c.prompt,c.arp)}</p><div class="dbuttons" dir="ltr">${[1,2,3,4].map(v=>`<button class="dbtn ${domSel.includes(v)?'kept':'cut'}" onclick="domToggle(${v})">${v}</button>`).join('')}</div><p>${tr('Bit mask','قناع البتات')}: <span class="masktag" dir="ltr">mask = ${mask} · _POPCOUNT = ${domSel.length}</span></p><div class="actions"><button class="btn" onclick="domCheck()">${tr('Check domains','راجعي الاختيارات')}</button><button class="btn light" onclick="domIdx=(domIdx+1)%domCases.length;domSel=[1,2,3,4];domMsg='';domRender()">${tr('Next case','المثال الجاي')}</button></div>${domMsg?`<p class="sub" style="margin-top:12px">${domMsg}</p>`:''}`
+}
+const calcBank=[
+ {cat:'ID3',q:'Node S has 4 Yes and 4 No cases. What is its entropy H(S)?',qa:'عقدة S فيها ٤ نعم و٤ لأ. الإنتروبي H(S) كام بت؟',opts:['0 bits','0.5 bits','1 bit'],ans:2,exp:'Equal 50/50 split: −0.5 log₂(0.5) − 0.5 log₂(0.5) = 1 bit.',expAr:'النص بالنص بالظبط يدّي أقصى عدم يقين = ١ بت.'},
+ {cat:'ID3',q:'Parent H(S)=1 (8 cases). Split gives Left (2Y,0N, H=0) and Right (2Y,4N, H≈0.918). What is IG?',qa:'الأب H=1 (٨ أمثلة). اتقسم شمال (٢ نعم، H=0) ويمين (٢ نعم و٤ لأ، H≈0.918). مكسب المعلومات IG؟',opts:['0.311 bits','0.541 bits','0.689 bits'],ans:0,exp:'Weighted child entropy = (2/8)×0 + (6/8)×0.918 ≈ 0.689. IG = 1 − 0.689 = 0.311 bits.',expAr:'المتوسط الموزون = ٦/٨ × ٠٫٩١٨ = ٠٫٦٨٩، فنطرح من ١ يطلع ٠٫٣١١ بت.'},
+ {cat:'ID3',q:'A leaf has 6 Yes and 0 No cases. What is its entropy?',qa:'ورقة فيها ٦ نعم وصفر لأ. الإنتروبي كام؟',opts:['0 bits','1 bit','6 bits'],ans:0,exp:'Pure node: −1 log₂(1) = 0 bits.',expAr:'عقدة نقية تمامًا فالإنتروبي = صفر بت.'},
+ {cat:'Perceptron',q:'x=(2,1), w=(0.1,−0.4), b=0, target y=1, η=0.1. Threshold predicts 0 for z<0. What is new w₁?',qa:'الدخل (٢،١)، الأوزان (٠٫١، −٠٫٤)، الانحياز 0، الهدف ١، معدل التعلم ٠٫١. التوقع طلع ٠. الوزن الأول الجديد w₁؟',opts:['0.1','0.2','0.3'],ans:2,exp:'z = 0.2 − 0.4 = −0.2 → ŷ=0. Error = 1−0 = 1. w₁_new = 0.1 + 0.1×1×2 = 0.3.',expAr:'z = −٠٫٢ فالتوقع ٠. التصحيح = ٠٫١ × ١ × ٢ = ٠٫٢، يبقى ٠٫١ + ٠٫٢ = ٠٫٣.'},
+ {cat:'Perceptron',q:'x=(1,1), w=(0.5,0.5), b=−0.2, target y=1. Threshold predicts 1 for z≥0. What is Δw?',qa:'الدخل (١،١)، الأوزان (٠٫٥،٠٫٥)، الانحياز −٠٫٢، الهدف ١. التغيير في الأوزان Δw؟',opts:['0 (no update)','+0.8','−0.2'],ans:0,exp:'z = 0.5 + 0.5 − 0.2 = 0.8 ≥ 0 → ŷ=1 matches y=1, so error=0 and Δw=0.',expAr:'z = ٠٫٨ >= ٠ فالتوقع ١ زي الهدف، مفيش تعديل للأوزان.'},
+ {cat:'AdaBoost',q:'4 records start with weight 0.25 each. A learner misses 1 record (ϵ=0.25). What is α = ½ ln((1−ϵ)/ϵ)?',qa:'٤ أمثلة وزن كل واحد ٠٫٢٥ والموديل غلط في ١ (ϵ=0.25). قيمة α؟',opts:['0.250','0.549','1.099'],ans:1,exp:'α = 0.5 × ln(0.75 / 0.25) = 0.5 × ln(3) ≈ 0.549.',expAr:'α = نص اللوغاريتم الطبيعي لـ ٣ ≈ ٠٫٥٤٩.'},
+ {cat:'AdaBoost',q:'Continuing ϵ=0.25 across 4 equal examples: after normalization, what weight goes to the missed example?',qa:'تكملة نفس المثال (غلطنا في ١ من ٤): بعد التطبيع، وزن المثال الغلط يبقى كام؟',opts:['0.25 (1/4)','0.33 (1/3)','0.50 (1/2)'],ans:2,exp:'Unnormalized: missed gets 0.25√3 ≈ 0.433; three correct get 0.25/√3 ≈ 0.144 each. Total ≈ 0.866 → 0.433/0.866 = 0.50.',expAr:'قبل التطبيع الغلط ٠٫٤٣٣ والتلاتة الصح ٠٫١٤٤ لكل واحد؛ بعد القسمة على المجموع الغلط بياخد النص (٠٫٥).'},
+ {cat:'DE',q:'Base X_r1=(3,2), X_r2=(6,5), X_r3=(2,1), F=0.5. What is donor V = X_r1 + F(X_r2 − X_r3)?',qa:'النقطة الأساسية (٣،٢)، الفرق بين (٦،٥) و(٢،١)، وF=0.5. المتجه المانح V؟',opts:['(5, 4)','(7, 6)','(4, 3)'],ans:0,exp:'Difference = (4,4). Scale by 0.5 → (2,2). Add to (3,2) → (5,4).',expAr:'الفرق (٤،٤) في نص = (٢،٢)، نجمعه على (٣،٢) يطلع (٥،٤).'},
+ {cat:'DE',q:'Minimize f(x,y)=x²+y². Trial U=(5,1) vs Target X=(7,1). Which survives?',qa:'بنقلل x²+y². المرشح (٥،١) والهدف (٧،١). مين يكمل للجيل الجاي؟',opts:['Trial U (26 < 50)','Target X (50 > 26)','Keep both'],ans:0,exp:'f(5,1)=25+1=26 < f(7,1)=49+1=50, so Trial replaces Target.',expAr:'درجة المرشح ٢٦ أقل من ٥٠، فالمرشح يستبدل الهدف.'},
+ {cat:'GA / KenKen',q:'4-Queens chromosome [2,1,4,3]: how many of the 6 pairs are NON-attacking (safe)?',qa:'في ٤ ملكات الترتيب [٢،١،٤،٣]: كام زوج من الـ٦ آمن ومش بيهاجم بعض؟',opts:['2 safe pairs','4 safe pairs','6 safe pairs'],ans:1,exp:'Columns (1,2) attack diagonally (|2−1|=1) and (3,4) attack diagonally (|4−3|=1). Safe = 6 − 2 = 4.',expAr:'(١،٢) و(٣،٤) بيهاجموا بعض قطريًا، ففاضل ٦ − ٢ = ٤ أزواج آمنين.'},
+ {cat:'GA / KenKen',q:'KenKen MA swap changes column conflicts 2→0 and broken cages 1→2. What is Δ, and is it accepted?',qa:'تبديلة في الميميتك نزّلت تعارض الأعمدة من ٢ لصفر وزوّدت الأقفاص الغلط من ١ لـ٢. كام Δ وهل نقبلها؟',opts:['Δ = −1, accepted','Δ = +1, rejected','Δ = 0, rejected'],ans:0,exp:'Old cost = 2+1 = 3. New cost = 0+2 = 2. Δ = 2 − 3 = −1 < 0, so MA accepts it!',expAr:'التكلفة كانت ٣ وبقت ٢، فالفرق −١ < ٠ والميميتك تقبل التبديلة.'},
+ {cat:'GA / KenKen',q:'Row-permutation 4×4 KenKen with 1 fixed cell in row 3 and 1 in row 4: how many candidate boards exist?',qa:'لوحة كين كين ٤×٤ صفوفها متبدلة وفيها خانة ثابتة في الصف ٣ وخانة في الصف ٤: كام لوحة ممكنة؟',opts:['331,776','20,736','576'],ans:1,exp:'24 × 24 × 6 × 6 = 20,736 row-valid boards.',expAr:'٢٤ × ٢٤ × ٦ × ٦ = ٢٠٬٧٣٦ لوحة صفوفها سليمة.'}
+]
+let calcCat='All',calcIdx=0,calcPick=-1,calcWins=get('pwin',[])
+function calcList(){return calcCat=='All'?calcBank:calcBank.filter(x=>x.cat==calcCat)}
+function calcAnswer(i){
+ const list=calcList(),item=list[calcIdx],gid=calcBank.indexOf(item)
+ calcPick=i
+ if(i===item.ans&&!calcWins.includes(gid)){calcWins.push(gid);put('pwin',calcWins)}
+ calcRender()
+}
+function calcRender(){
+ const cats=['All','ID3','Perceptron','AdaBoost','DE','GA / KenKen']
+ const list=calcList();calcIdx=(calcIdx+list.length)%list.length
+ const item=list[calcIdx],ok=calcPick===item.ans
+ if($('#gymscore'))$('#gymscore').textContent=calcWins.length+'/'+calcBank.length
+ $('#calcgym').innerHTML=`<div class="pnav">${cats.map(c=>`<button class="${calcCat==c?'on':''}" onclick="calcCat='${c}';calcIdx=0;calcPick=-1;calcRender()">${c}</button>`).join('')}</div><div class="calcbox"><small>${item.cat} · ${calcIdx+1}/${list.length} · ${tr('Mastered','أتقنتي')}: ${calcWins.length}/${calcBank.length} ★</small><h3>${tr(item.q,item.qa)}</h3><div class="actions" dir="ltr">${item.opts.map((o,i)=>`<button class="pick ${calcPick==i?(ok?'win':'miss'):''}" onclick="calcAnswer(${i})">${o}</button>`).join('')}</div>${calcPick>=0?`<p class="sub" style="margin-top:12px">${ok?tr('Nailed it! ','عاش! '):tr('Check the steps below! ','راجعي الخطوات تحت! ')}${tr(item.exp,item.expAr)}</p>`:''}<details><summary>${tr('Show worked steps','شوفي خطوات الحل')}</summary><p>${tr(item.exp,item.expAr)}</p></details><div class="actions" style="margin-top:16px"><button class="btn light" onclick="calcIdx--;calcPick=-1;calcRender()">${tr('Previous','السابق')}</button><button class="btn" onclick="calcIdx++;calcPick=-1;calcRender()">${tr('Next problem','السؤال الجاي')}</button></div></div>`
 }
 function lab(){
-let ids=['a','b','b','c','a','d','d','c','e','f','d','g','e','e','h','g']
-let clues=['2−','6×','','2÷','','7+','','','24×','1=','','4+','','','4=','']
-main.innerHTML=`<section class="bubble">${mascot()}<small>${tr('Interactive playground','ساحة التجربة')}</small><h1>${tr('Practice lab','معمل التدريب')}</h1><p>${tr('Watch BFS and DFS race for G, then boss around a 4 × 4 KenKen grid.','اتفرجي على سباق BFS وDFS لحد G، وبعدها حلّي لوحة كين كين ٤ × ٤ بإيدك.')}</p></section><div class="narrow"><div class="panelhead"><span class="sticker sm" dir="ltr">⇄</span><h2>${tr('Trace a search','تتبّعي البحث')}</h2></div><p>${tr('Reach G from A. Switch methods to compare the visit order. The next node is on the left of the frontier.','اوصلي من A لـ G. بدّلي الطريقة وقارني ترتيب الزيارة. أول عقدة في القائمة من الشمال.')}</p><section class="panel" id="trace"></section><div class="panelhead" style="margin-top:34px"><span class="sticker sm" dir="ltr">4×4</span><h2>${tr('Solve the 4 × 4 KenKen','حلّي كين كين ٤ × ٤')}</h2></div><p>${tr('Use 1–4 once in each row and column. Each colored cage must reach its target.','استخدمي الأرقام من ١ لـ٤ مرة واحدة في كل صف وعمود. كل قفص بلون مختلف لازم يحقق الهدف المكتوب.')}</p><section class="panel"><div class="board" dir="ltr">${ids.map((k,i)=>`<label class="c${k}"><span>${clues[i]}</span><input maxlength="1" inputmode="numeric" aria-label="${tr('Row','صف')} ${Math.floor(i/4)+1} ${tr('Column','عمود')} ${i%4+1}" ${i==9?'readonly value="1"':i==14?'readonly value="4"':''}></label>`).join('')}</div><p id="feedback" role="status"></p><div class="actions"><button class="btn" onclick="validate(1)">${tr('Check grid','راجعي اللوحة')}</button><button class="btn light" onclick="validate(2)">${tr('Hint','تلميح')}</button><button class="btn light" onclick="validate(0)">${tr('Reset','من الأول')}</button></div></section></div>`
- trace();document.querySelectorAll('.board input').forEach(x=>x.oninput=()=>{x.value=x.value.replace(/[١-٤]/g,c=>String('٠١٢٣٤'.indexOf(c))).replace(/[^1-4]/g,'');x.classList.remove('wrong');$('#feedback').textContent=''})
+main.innerHTML=`<section class="bubble">${mascot()}<small>${tr('Interactive playground · 5 stations','ساحة التجربة · ٥ محطات')}</small><h1>${tr('Practice lab','معمل التدريب')}</h1><p>${tr('Trace search algorithms, prune Alpha-Beta trees, filter KenKen domains, solve 4 × 4 grids, and drill exam math!','تتبّعي خوارزميات البحث، اعملي تقليم ألفا-بيتا، صفّي مجالات كين كين، حلّي ٤ × ٤، واتدرّبي على مسائل الامتحان!')}</p><div class="statpill">★ ${tr('Calculation gym','تمارين الحساب')}: <bdi id="gymscore">${calcWins.length}/${calcBank.length}</bdi></div></section>
+<div class="narrow">
+<div class="pnav">
+ <a href="#st-search">1. ${tr('Search Race','سباق البحث')}</a>
+ <a href="#st-ab">2. ${tr('Alpha-Beta','ألفا-بيتا')}</a>
+ <a href="#st-kk">3. ${tr('4×4 KenKen','كين كين ٤×٤')}</a>
+ <a href="#st-dom">4. ${tr('Domain Filter','تصفية المجالات')}</a>
+ <a href="#st-calc">5. ${tr('Calc Gym','جيم المسائل')}</a>
+</div>
+<div id="st-search" class="panelhead"><span class="sticker sm" dir="ltr">⇄</span><h2>${tr('1. Search Race (BFS, DFS, UCS & A*)','١. سباق البحث (BFS وDFS وUCS وA*)')}</h2></div>
+<p>${tr('Switch algorithms to compare frontiers, path costs g(n), and heuristics h(n).','بدّلي بين الخوارزميات عشان تقارني قائمة الانتظار والتكلفة g(n) والتقدير h(n).')}</p>
+<section class="panel" id="trace"></section>
+<div id="st-ab" class="panelhead" style="margin-top:36px"><span class="sticker sm" dir="ltr">αβ</span><h2>${tr('2. Minimax & Alpha-Beta Pruning','٢. مينيماكس وتقليم ألفا-بيتا')}</h2></div>
+<p>${tr('Step through α and β updates and spot when the 4th leaf gets pruned!','اتتبّعي تحديثات α وβ واكتشفي إمتى الورقة الرابعة بتتقص!')}</p>
+<section class="panel" id="abtree"></section>
+<div id="st-kk" class="panelhead" style="margin-top:36px"><span class="sticker sm" dir="ltr">4×4</span><h2>${tr('3. Solve 4 × 4 KenKen (2 unique puzzles)','٣. حلّي كين كين ٤ × ٤ (لغزين)')}</h2></div>
+<p>${tr('Use 1–4 once in each row and column. Each colored cage must reach its target.','استخدمي الأرقام من ١ لـ٤ مرة واحدة في كل صف وعمود. كل قفص بلون مختلف لازم يحقق الهدف المكتوب.')}</p>
+<section class="panel" id="kkwrap"></section>
+<div id="st-dom" class="panelhead" style="margin-top:36px"><span class="sticker sm" dir="ltr">&amp;</span><h2>${tr('4. Nour Amir’s Cage-Filtering & Bit-Mask Lab','٤. معمل نور أمير لتصفية الأقفاص والبتات')}</h2></div>
+<p>${tr('Tap digits to keep or cross out pencil marks, and watch the live bit mask and _POPCOUNT update!','اضغطي على الأرقام عشان تشطبي المستحيل، وشوفي قناع البتات بيتحدّث لحظيًا!')}</p>
+<section class="panel" id="domlab"></section>
+<div id="st-calc" class="panelhead" style="margin-top:36px"><span class="sticker sm" dir="ltr">Σ</span><h2>${tr('5. Exam Calculation Gym','٥. جيم مسائل الامتحان')}</h2></div>
+<p>${tr('Drill ID3 Entropy & IG, Perceptron updates, AdaBoost weights, Differential Evolution, and KenKen MA math.','اتدرّبي على حسابات ID3 والبيرسيبترون وAdaBoost والتطور التفاضلي ومسائل كين كين.')}</p>
+<section class="panel" id="calcgym"></section>
+</div>`
+trace();abRender();renderBoard();domRender();calcRender()
 }
 function validate(mode){
- let sol='1234341241232341',n=0,empty=0,hint=false
+ const p=kkPuzzles[kkIdx],sol=p.sol
+ let n=0,empty=0,hint=false
  document.querySelectorAll('.board input').forEach((x,i)=>{x.classList.remove('wrong');if(!mode&&!x.readOnly)x.value='';if(mode==2&&!hint&&x.value!=sol[i]){x.value=sol[i];hint=true;x.focus()}if(!x.value)empty++;else if(x.value!=sol[i]){n++;if(mode==1)x.classList.add('wrong')}})
  $('#feedback').textContent=!mode?'':!empty&&!n?tr('Woohoo! Solved — all rows, columns and cages are spotless! ★','عاش! كل الصفوف والأعمدة والأقفاص صح ١٠٠٪ ★'):hint?tr('One cell filled. Check its row and column.','كمّلنا خانة. راجعي الصف والعمود بتوعها.'):tr(n+' incorrect · '+empty+' empty',n+' غلط · '+empty+' فاضية')
 }
